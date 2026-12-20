@@ -1,0 +1,18 @@
+name: Keep alive
+
+# Supabase pauses free projects after ~7 days without activity, which takes the bot down.
+# This calls /health?deep=1 (one trivial database query) every 3 days so the project stays awake.
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the app and its database
+        # The first request may take ~1 minute while Render wakes the free instance.
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 30 --max-time 120 "https://vaani-o4tc.onrender.com/health?deep=1"
