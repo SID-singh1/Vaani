@@ -65,3 +65,6 @@ backups/
 
 # some files
 DEPLOY.md
+
+# Private launch drafts (Reddit posts etc.)
+launch/
