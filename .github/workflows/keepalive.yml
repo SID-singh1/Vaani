@@ -1,18 +1,28 @@
 name: Keep alive
 
-# Supabase pauses free projects after ~7 days without activity, which takes the bot down.
-# This calls /health?deep=1 (one trivial database query) every 3 days so the project stays awake.
+# Two free tiers fall asleep when idle:
+#   Render   stops the server after ~15 quiet minutes. cron-job.org pings every 14 minutes to prevent
+#            that, but if it misses one, its pings seem unable to wake a sleeping server (they get 503).
+#   Supabase pauses the database after ~7 quiet days, which takes the bot down.
+# This hourly call wakes the server and runs one trivial database query, so both recover by themselves.
 on:
   schedule:
-    - cron: "17 6 */3 * *"
-  workflow_dispatch:
+    - cron: "17 * * * *" # minute 17 of every hour (UTC); GitHub may start it late
+  workflow_dispatch: # adds a "Run workflow" button in the Actions tab
+  push: # test the job whenever this file changes
+    branches: [main]
+    paths: [.github/workflows/keepalive.yml]
 
 permissions: {}
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Ping the app and its database
-        # The first request may take ~1 minute while Render wakes the free instance.
-        run: curl --fail --silent --show-error --retry 3 --retry-delay 30 --max-time 120 "https://vaani-o4tc.onrender.com/health?deep=1"
+      - name: Wake the app and check its database
+        # A sleeping server can take up to ~1 minute to answer, so wait and retry before failing.
+        run: >
+          curl --fail --silent --show-error
+          --retry 4 --retry-delay 20 --retry-all-errors --max-time 90
+          "https://vaani-o4tc.onrender.com/health?deep=1"
